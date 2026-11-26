@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102a43">
+<title>SEMA — Simulação de alagamento</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1726;--panel:#14263b;--line:#29445f;--text:#eef6ff;--muted:#a9bfd3;--green:#35c979;--yellow:#f4c542;--red:#ff5b61;--blue:#35a9e8}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#081321,#102a43);color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:980px;margin:auto;padding:24px 16px 40px}header{text-align:center;margin:8px auto 22px}h1{font-size:clamp(1.7rem,5vw,2.5rem);margin:0 0 6px}header p{margin:0;color:var(--muted)}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:16px}.panel{background:#14263bee;border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 12px 32px #0003}h2{font-size:1.15rem;margin:0 0 14px}.tank-wrap{display:flex;justify-content:center;padding:8px 0 12px}
+.tank{position:relative;width:220px;height:310px;border:5px solid #b9d2e6;border-top:0;border-radius:0 0 22px 22px;overflow:hidden;background:#0b1b2c;box-shadow:inset 0 0 0 2px #ffffff12}
+.water{position:absolute;bottom:0;left:0;width:100%;height:0;background:linear-gradient(180deg,#4fc3f7cc,#0879b8);transition:height .25s ease}
+.water:before{content:"";position:absolute;top:-7px;left:-10%;width:120%;height:14px;border-radius:50%;background:#78dcff99}
+.level{position:absolute;left:0;width:100%;border-top:2px dashed #ffffffa8;z-index:2}.level span{position:absolute;right:7px;top:-22px;font-size:12px;font-weight:700;text-shadow:0 1px 3px #000}
+.l1{bottom:25%}.l2{bottom:50%}.l3{bottom:85%}
+.tank-label{position:absolute;z-index:3;left:8px;bottom:8px;font-size:12px;color:#e7f7ff;text-shadow:0 1px 3px #000}
+.control{margin:8px 0 18px}.control label{display:flex;justify-content:space-between;gap:12px;font-weight:650}.control input{width:100%;accent-color:var(--blue);margin-top:12px}
+.reading{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}.sensor{padding:10px 6px;text-align:center;border:1px solid var(--line);border-radius:12px;background:#0c1b2b}.sensor b{display:block;font-size:1.25rem}.sensor small{color:var(--muted)}
+.state{border-radius:14px;padding:14px;margin:12px 0;background:#0c1b2b;border:1px solid var(--line)}.state strong{font-size:1.15rem}.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px;background:var(--green)}
+.pump{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border-radius:14px;border:1px solid var(--line);background:#0c1b2b}.pump-status{font-size:1.15rem;font-weight:800}.pump.on{border-color:#35c979;background:#103326}.pump.off{border-color:#456078}
+button{border:0;border-radius:10px;padding:10px 14px;background:#267db3;color:white;font-weight:700;cursor:pointer}button:hover{filter:brightness(1.12)}.secondary{background:#34516c}
+.logic{font-family:ui-monospace,SFMono-Regular,monospace;background:#091522;padding:12px;border-radius:10px;overflow-wrap:anywhere;color:#bce7ff}
+.note{color:var(--muted);font-size:.9rem}.legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px;color:var(--muted);font-size:.85rem}.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+footer{text-align:center;color:var(--muted);font-size:.82rem;margin-top:18px}
+@media(max-width:720px){.layout{grid-template-columns:1fr}.tank{height:280px;width:200px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>SEMA</h1><p>Sistema Eletrônico de Monitoramento de Alagamentos</p></header>
+<div class="layout">
+<section class="panel">
+<h2>1. Nível da água</h2>
+<div class="tank-wrap"><div class="tank" aria-label="Representação do reservatório">
+<div class="water" id="water"></div>
+<div class="level l1"><span>N1 — 25%</span></div>
+<div class="level l2"><span>N2 — 50%</span></div>
+<div class="level l3"><span>N3 — 85%</span></div>
+<div class="tank-label">RESERVATÓRIO</div>
+</div></div>
+<div class="control"><label for="level">Altura da água <output id="levelOut">0%</output></label><input id="level" type="range" min="0" max="100" value="0" step="1"></div>
+<div class="reading">
+<div class="sensor"><small>N1</small><b id="n1">0</b><small>Atenção</small></div>
+<div class="sensor"><small>N2</small><b id="n2">0</b><small>Alerta</small></div>
+<div class="sensor"><small>N3</small><b id="n3">0</b><small>Emergência</small></div>
+</div>
+<div class="legend"><span><i style="background:var(--green)"></i>N1: 25%</span><span><i style="background:var(--yellow)"></i>N2: 50%</span><span><i style="background:var(--red)"></i>N3: 85%</span></div>
+</section>
+<section class="panel">
+<h2>2. Resposta do sistema</h2>
+<div class="state"><div id="alertLine"><span class="dot" id="dot"></span><strong id="alertTitle">Nível normal</strong></div><p class="note" id="alertText">Nenhum sensor de nível foi acionado.</p></div>
+<div class="pump off" id="pumpCard"><div><div class="note">BOMBA DE DRENAGEM</div><div class="pump-status" id="pumpStatus">DESLIGADA</div></div><div style="font-size:2rem" id="pumpIcon">⏻</div></div>
+<p class="note" id="pumpExplain">A bomba liga quando a água alcança N3 (85%).</p>
+<h2 style="margin-top:22px">3. Memória da histerese</h2>
+<p class="note">A bomba não desliga imediatamente ao sair de N3. Ela continua ligada até o nível cair abaixo de N2.</p>
+<div class="logic">Q seguinte = N3 OU (N2 E Q anterior)</div>
+<p class="note">Q = estado memorizado da bomba. A faixa entre N2 e N3 mantém o estado anterior.</p>
+<button class="secondary" id="reset" type="button">Reiniciar simulação</button>
+</section>
+</div>
+<footer>Simulação didática — os percentuais são ilustrativos e não representam calibração de um equipamento real.</footer>
+</main>
+<script>
+const slider=document.getElementById('level');
+const out=document.getElementById('levelOut');
+const water=document.getElementById('water');
+const n1el=document.getElementById('n1'),n2el=document.getElementById('n2'),n3el=document.getElementById('n3');
+const dot=document.getElementById('dot'),title=document.getElementById('alertTitle'),desc=document.getElementById('alertText');
+const pumpCard=document.getElementById('pumpCard'),pumpStatus=document.getElementById('pumpStatus'),pumpIcon=document.getElementById('pumpIcon'),pumpExplain=document.getElementById('pumpExplain');
+let pump=false;
+function update(){
+ const v=Number(slider.value),n1=v>=25?1:0,n2=v>=50?1:0,n3=v>=85?1:0;
+ if(n3===1)pump=true; else if(n2===0)pump=false;
+ out.textContent=v+'%';water.style.height=v+'%';
+ n1el.textContent=n1;n2el.textContent=n2;n3el.textContent=n3;
+ if(n3){dot.style.background='var(--red)';title.textContent='EMERGÊNCIA — N3 acionado';desc.textContent='Nível crítico detectado. O sistema aciona a drenagem automática.'}
+ else if(n2){dot.style.background='var(--yellow)';title.textContent='ALERTA — N2 acionado';desc.textContent='A água atingiu o nível de alerta. Acompanhe a elevação.'}
+ else if(n1){dot.style.background='var(--green)';title.textContent='ATENÇÃO — N1 acionado';desc.textContent='A água começou a subir e alcançou o primeiro sensor.'}
+ else{dot.style.background='#8aa5bb';title.textContent='Nível normal';desc.textContent='Nenhum sensor de nível foi acionado.'}
+ pumpCard.className='pump '+(pump?'on':'off');
+ pumpStatus.textContent=pump?'LIGADA':'DESLIGADA';
+ pumpIcon.textContent=pump?'↻':'⏻';
+ pumpExplain.textContent=pump?(n2?'A bomba permanece ligada. Ela só desliga quando a água cair abaixo de N2 (50%).':'O nível caiu abaixo de N2: a bomba foi desligada.'):'A bomba liga automaticamente quando a água alcança N3 (85%).';
+}
+slider.addEventListener('input',update);
+document.getElementById('reset').addEventListener('click',()=>{slider.value=0;pump=false;update()});
+update();
+</script>
+</body>
+</html>
